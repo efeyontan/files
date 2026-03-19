@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Redline Index - Web Crawler and Search</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;800&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="brand-row">
+                <span class="brand-kicker">Crawler Control</span>
+                <span class="brand-mark">Grid 01</span>
+            </div>
+            <h1>Redline Index</h1>
+            <p>Launch, stop, and search across a growing multi-site crawl history.</p>
+            <div class="hero-strip">
+                <div class="hero-chip">Audi F1 inspired control surface</div>
+                <div class="hero-chip">Real-time crawl telemetry</div>
+                <div class="hero-chip">Multi-session search grid</div>
+            </div>
+        </header>
+
+        <main>
+            <section class="control-panel">
+                <div class="section-heading">
+                    <h2>Launch Control</h2>
+                    <div class="button-row">
+                        <button onclick="startCrawl()" class="btn-search">Start Crawl</button>
+                        <button onclick="stopCrawl()" class="btn-danger">Stop Crawl</button>
+                    </div>
+                </div>
+                <div class="crawl-form">
+                    <label class="field">
+                        <span class="field-label">Seed URL</span>
+                        <input type="text" id="seedUrl" placeholder="https://example.com" autocomplete="off">
+                    </label>
+                    <label class="field">
+                        <span class="field-label">Depth</span>
+                        <input type="number" id="depthInput" min="0" max="5" value="2" placeholder="Depth">
+                    </label>
+                    <label class="field">
+                        <span class="field-label">Workers</span>
+                        <input type="number" id="workersInput" min="1" max="32" value="6" placeholder="Workers">
+                    </label>
+                    <label class="field">
+                        <span class="field-label">Queue Limit</span>
+                        <input type="number" id="queueInput" min="1" max="50000" value="10000" placeholder="Queue">
+                    </label>
+                    <label class="field">
+                        <span class="field-label">Requests / Sec</span>
+                        <input type="number" id="rpsInput" min="0.1" step="0.1" value="5.0" placeholder="RPS">
+                    </label>
+                </div>
+                <p class="helper-text" id="crawlMessage">Enter any URL, launch a crawl, and keep past crawl indexes searchable.</p>
+                <p class="helper-text helper-accent" id="stopHint">Let the crawl run until Status becomes COMPLETE. If you stop manually, prefer waiting for Queued = 0 and In Flight = 0 first.</p>
+            </section>
+
+            <section class="stats-panel">
+                <div class="stat-item">
+                    <span class="label">Status</span>
+                    <span class="value" id="status">IDLE</span>
+                </div>
+                <div class="stat-item">
+                    <span class="label">Crawled</span>
+                    <span class="value" id="crawled">0</span>
+                </div>
+                <div class="stat-item">
+                    <span class="label">Queued</span>
+                    <span class="value" id="queued">0</span>
+                </div>
+                <div class="stat-item">
+                    <span class="label">Errors</span>
+                    <span class="value" id="errors">0</span>
+                </div>
+                <div class="stat-item">
+                    <span class="label">In Flight</span>
+                    <span class="value" id="activeFetches">0</span>
+                </div>
+                <div class="stat-item">
+                    <span class="label">Current Pages</span>
+                    <span class="value" id="pages">0</span>
+                </div>
+                <div class="stat-item">
+                    <span class="label">Current Tokens</span>
+                    <span class="value" id="tokens">0</span>
+                </div>
+                <div class="stat-item">
+                    <span class="label">History Sessions</span>
+                    <span class="value" id="sessionCount">0</span>
+                </div>
+                <div class="stat-item">
+                    <span class="label">All Pages</span>
+                    <span class="value" id="aggregatePages">0</span>
+                </div>
+                <div class="stat-item">
+                    <span class="label">Elapsed</span>
+                    <span class="value" id="elapsed">0s</span>
+                </div>
+                <div class="stat-item stat-wide">
+                    <span class="label">Current Seed URL</span>
+                    <span class="value value-url" id="seedUrlDisplay">Not started yet</span>
+                </div>
+            </section>
+
+            <section class="search-section">
+                <div class="section-heading">
+                    <h2>Federated Search</h2>
+                    <span class="scope-pill">Searching all crawl sessions</span>
+                </div>
+                <div class="search-box">
+                    <input type="text" id="query" placeholder="Search across all current and previous crawls..." autocomplete="off">
+                    <button onclick="performSearch()" class="btn-search">Search</button>
+                </div>
+                <button onclick="togglePages()" class="btn-secondary">Show Crawled Pages</button>
+            </section>
+
+            <section class="history-section">
+                <div class="section-heading">
+                    <h2>Crawl History</h2>
+                    <span class="scope-pill">Multi-site session archive</span>
+                </div>
+                <div id="sessionList" class="session-list"></div>
+            </section>
+
+            <section class="results-section" id="resultsSection" style="display:none;">
+                <h2 id="resultsTitle">Results</h2>
+                <div id="results" class="results-list"></div>
+            </section>
+
+            <section class="pages-section" id="pagesSection" style="display:none;">
+                <h2>Crawled Pages</h2>
+                <div id="pages-list" class="pages-list"></div>
+            </section>
+        </main>
+
+        <footer>
+            <p>Python stdlib crawler with a multi-session live browser UI.</p>
+            <p>Crafted by Ahmet Ertugrul Efe Yontan.</p>
+        </footer>
+    </div>
+
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

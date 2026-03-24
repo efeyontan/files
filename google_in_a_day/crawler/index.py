@@ -43,7 +43,7 @@ class ThreadSafeIndex:
         self._total_docs = 0
 
     def add_page(self, record: PageRecord) -> None:
-        tokens = self._tokenize(record.title + " " + record.text)
+        tokens = self.tokenize_with_frequency(record.title + " " + record.text)
         with self._lock:
             if record.url in self._pages:
                 return  # already indexed
@@ -116,11 +116,15 @@ class ThreadSafeIndex:
     # ------------------------------------------------------------------ #
     @staticmethod
     def _tokenize(text: str) -> Set[str]:
+        return set(ThreadSafeIndex.tokenize_with_frequency(text))
+
+    @staticmethod
+    def tokenize_with_frequency(text: str) -> List[str]:
         import re
         words = re.findall(r"[a-zA-Z0-9]+", text.lower())
         stopwords = {"the", "a", "an", "is", "in", "on", "at", "to", "of",
                      "and", "or", "for", "with", "this", "that", "it", "be"}
-        return {w for w in words if len(w) > 2 and w not in stopwords}
+        return [w for w in words if len(w) > 2 and w not in stopwords]
 
     @staticmethod
     def _snippet(text: str, tokens: Set[str], window: int = 80) -> str:

@@ -15,9 +15,11 @@ from flask import Flask, jsonify, render_template, request
 try:
     from ..crawler import Crawler, ThreadSafeIndex
     from ..search import Searcher
+    from ..storage import FlatFileIndexStore
 except ImportError:
     from crawler import Crawler, ThreadSafeIndex
     from search import Searcher
+    from storage import FlatFileIndexStore
 
 
 @dataclass
@@ -37,6 +39,7 @@ class WebUI:
         self.crawler = crawler
         self.index = index
         self.searcher = searcher
+        self.storage = FlatFileIndexStore(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "storage", "p.data"))
         self.port = self._resolve_port(port)
         self._state_lock = threading.RLock()
         self._crawl_thread = None
@@ -129,12 +132,14 @@ class WebUI:
 
                 self.index = ThreadSafeIndex()
                 self.searcher = Searcher(self.index)
+                self.storage.reset()
                 self.crawler = Crawler(
                     index=self.index,
                     max_depth=depth,
                     max_workers=workers,
                     queue_limit=queue_limit,
                     rate_limit_rps=rps,
+                    on_page_crawled=self._persist_page,
                 )
                 self._default_config = {
                     "depth": depth,
@@ -209,6 +214,31 @@ class WebUI:
                 "count": len(results),
             })
 
+        @self.app.route("/search", methods=["GET"])
+        def quiz_search():
+            query = request.args.get("query", "").strip()
+            sort_by = request.args.get("sortBy", "relevance").strip().lower()
+            hits = self.storage.search(query)
+            if sort_by != "relevance":
+                hits.sort(key=lambda item: item.url)
+
+            return jsonify({
+                "query": query,
+                "sortBy": sort_by,
+                "results": [
+                    {
+                        "word": hit.word,
+                        "url": hit.url,
+                        "origin": hit.origin,
+                        "depth": hit.depth,
+                        "frequency": hit.frequency,
+                        "relevance_score": hit.relevance_score,
+                    }
+                    for hit in hits
+                ],
+                "count": len(hits),
+            })
+
         @self.app.route("/api/pages")
         def pages():
             with self._state_lock:
@@ -260,6 +290,10 @@ class WebUI:
         if session and session.status == "running" and not self.crawler.stats.running:
             session.status = "complete"
             session.ended_at = time.time()
+
+    def _persist_page(self, record) -> None:
+        tokens = ThreadSafeIndex.tokenize_with_frequency(f"{record.title} {record.text}")
+        self.storage.append_page(record, tokens)
 
     def run(self):
         print(f"\nWeb UI running at http://localhost:{self.port}")
